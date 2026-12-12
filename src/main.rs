@@ -124,6 +124,7 @@ mod server_text;
 mod session;
 mod session_catalog;
 mod session_shortcut;
+mod piv_ssh;
 mod sftp;
 mod shared_sessions;
 mod socket_view;
@@ -2431,6 +2432,11 @@ impl App {
             self.ssh_reachability.start(&profile.host);
         }
         profile.options.validate()?;
+        if profile.agent_key && profile.user.trim().is_empty() {
+            anyhow::bail!(crate::i18n::text(
+                "Для входа ключом с YubiKey укажите имя пользователя в профиле.",
+            ));
+        }
         let origin = profile.clone();
         if !profile.uses_openssh() {
             let mut terminal = self.files.ssh_terminal(profile, self.ssh_agent.socket())?;
@@ -8816,7 +8822,7 @@ fn render_ssh_profile_fields(
         crate::i18n::text("Ключ на YubiKey (SSH-агент)"),
     )
     .on_hover_text(crate::i18n::text(
-        "Подпись считает агент Pageant или OpenSSH. Приватный ключ остаётся на токене.",
+        "QUASAR сам подписывает вход ключом PIV на токене. Если токена нет, используется Pageant или агент OpenSSH.",
     ));
     field!("msg.bd8f871c79bbc7e6", |ui| {
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {

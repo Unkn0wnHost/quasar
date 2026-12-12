@@ -166,6 +166,11 @@ impl Session {
     }
 
     pub fn uses_openssh(&self) -> bool {
+        // The built-in client signs a PIV token and also talks to Pageant.
+        // System ssh.exe does neither, so this profile stays on libssh2.
+        if self.agent_key {
+            return false;
+        }
         self.user.is_empty()
             || self.x11
             || self.gssapi
@@ -179,7 +184,8 @@ impl Session {
     }
 
     pub fn can_auto_fallback_to_openssh(&self) -> bool {
-        !self.user.is_empty()
+        !self.agent_key
+            && !self.user.is_empty()
             && !self.x11
             && !self.gssapi
             && self.vault_certificate.is_none()
@@ -493,6 +499,14 @@ mod tests {
     fn yubikey_agent_does_not_pass_an_identity_file() {
         assert!(profile(true).openssh_identity_file().is_none());
         assert_eq!(profile(false).openssh_identity_file(), Some("id_ed25519"));
+    }
+
+    #[test]
+    fn yubikey_profile_stays_on_the_builtin_client() {
+        let mut session = profile(true);
+        session.user.clear();
+        assert!(!session.uses_openssh());
+        assert!(!session.can_auto_fallback_to_openssh());
     }
 }
 
